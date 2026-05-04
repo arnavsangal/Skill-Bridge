@@ -1,0 +1,91 @@
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(190) NOT NULL UNIQUE,
+  password VARCHAR(190) NOT NULL,
+  timezone VARCHAR(64) NOT NULL DEFAULT 'Asia/Kolkata',
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS profiles (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  primary_field VARCHAR(120) NOT NULL,
+  avatar TEXT,
+  teach_skills JSONB NOT NULL,
+  learn_skills JSONB NOT NULL,
+  teach_ratings JSONB NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token VARCHAR(64) PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS swaps (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  from_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  offer_skill TEXT NOT NULL,
+  want_skill TEXT NOT NULL,
+  message TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  completed_by_from BOOLEAN NOT NULL DEFAULT false,
+  completed_by_to BOOLEAN NOT NULL DEFAULT false,
+  completed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS swap_messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  swap_id UUID NOT NULL REFERENCES swaps(id) ON DELETE CASCADE,
+  sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  text TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS video_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  swap_id UUID NOT NULL REFERENCES swaps(id) ON DELETE CASCADE,
+  started_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  started_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  ended_at TIMESTAMPTZ,
+  ended_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  duration_seconds INTEGER NOT NULL DEFAULT 0,
+  credits_awarded INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS call_invites (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  swap_id UUID NOT NULL REFERENCES swaps(id) ON DELETE CASCADE,
+  from_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'waiting',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  responded_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS call_ratings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id UUID NOT NULL REFERENCES video_sessions(id) ON DELETE CASCADE,
+  swap_id UUID NOT NULL REFERENCES swaps(id) ON DELETE CASCADE,
+  rater_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ratee_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  comment TEXT DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (session_id, rater_user_id)
+);
+
+CREATE TABLE IF NOT EXISTS connection_ratings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  swap_id UUID NOT NULL REFERENCES swaps(id) ON DELETE CASCADE,
+  rater_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ratee_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  comment TEXT DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (swap_id, rater_user_id)
+);
